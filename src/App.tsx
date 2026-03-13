@@ -7,13 +7,11 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import * as LucideIcons from 'lucide-react';
 
-// --- CONFIGURAÇÃO DO RASTREAMENTO ---
-const TRACKING_CONFIG = {
-  whatsappNumber: "5511999999999", // Número base (será usado se não houver no estado)
-  defaultMessage: "Olá, tenho interesse nos seus serviços!",
-  trackingTemplate: "Olá, vim da origem: {origem}. Cliquei em: {botao}. Campanha: {utm_campaign}.",
-  enableExternalLogging: false, // Mudar para true para ativar webhooks/sheets
-  externalEndpoint: "https://seu-webhook.com/endpoint", // URL para integração futura
+// --- CONFIGURAÇÃO DO RASTREAMENTO (VALORES PADRÃO) ---
+const DEFAULT_TRACKING = {
+  template: "Olá, vim da origem: {origem}. Cliquei em: {botao}. Campanha: {utm_campaign}.",
+  enableExternal: false,
+  endpoint: "https://seu-webhook.com/endpoint",
 };
 
 // Componente auxiliar para ícones
@@ -97,10 +95,10 @@ export default function App() {
     console.log("Track Click:", clickInfo);
 
     // Envio Opcional para Webhook / Google Sheets
-    if (TRACKING_CONFIG.enableExternalLogging) {
+    if (dados.tracking_enable_external === "true") {
       try {
         /* 
-        await fetch(TRACKING_CONFIG.externalEndpoint, {
+        await fetch(dados.tracking_endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(clickInfo)
@@ -114,8 +112,8 @@ export default function App() {
 
   // Helper para gerar link de WhatsApp com rastreamento
   const getTrackedWhatsAppUrl = (buttonName: string) => {
-    const baseNum = dados.whatsapp_link.match(/\d+/)?.[0] || TRACKING_CONFIG.whatsappNumber;
-    const msg = TRACKING_CONFIG.trackingTemplate
+    const baseNum = dados.whatsapp_link.match(/\d+/)?.[0] || "5511999999999";
+    const msg = dados.tracking_template
       .replace('{origem}', visitorData?.origem || "Direto")
       .replace('{botao}', buttonName)
       .replace('{utm_campaign}', visitorData?.campaign || "Nenhuma");
@@ -189,6 +187,11 @@ export default function App() {
     cor_primaria: "#065f46",
     cor_fundo: "#fafafa",
     cor_texto: "#022c22",
+
+    // Rastreamento
+    tracking_template: DEFAULT_TRACKING.template,
+    tracking_enable_external: "false",
+    tracking_endpoint: DEFAULT_TRACKING.endpoint,
   });
 
   const [showEditor, setShowEditor] = useState(true);
@@ -383,8 +386,9 @@ export default function App() {
             <div className="space-y-4">
               <h3 className="text-sm font-bold uppercase tracking-wider text-neutral-400 border-b pb-1">Contato</h3>
               <div className="space-y-2">
-                <label className="text-xs font-medium">WhatsApp Link</label>
-                <input name="whatsapp_link" value={dados.whatsapp_link} onChange={handleChange} className="w-full p-2 text-sm border rounded-lg" />
+                <label className="text-xs font-medium">WhatsApp (Número com DDD)</label>
+                <input name="whatsapp_link" value={dados.whatsapp_link} onChange={handleChange} className="w-full p-2 text-sm border rounded-lg" placeholder="ex: 5511999999999" />
+                <p className="text-[10px] text-neutral-400 italic">O sistema usará este número para gerar links rastreados.</p>
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-medium">E-mail</label>
@@ -397,6 +401,65 @@ export default function App() {
               <div className="space-y-2">
                 <label className="text-xs font-medium">LinkedIn Link</label>
                 <input name="linkedin_link" value={dados.linkedin_link} onChange={handleChange} className="w-full p-2 text-sm border rounded-lg" />
+              </div>
+            </div>
+
+            {/* Seção: Rastreamento */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-neutral-400 border-b pb-1">Inteligência de Rastreamento</h3>
+              
+              <div className="p-3 bg-emerald-50 rounded-xl space-y-3 border border-emerald-100">
+                <div className="flex items-center gap-2 text-emerald-700">
+                  <LucideIcons.Target size={16} />
+                  <p className="text-xs font-bold">Mensagem do WhatsApp</p>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-bold text-emerald-600 uppercase">Template da Mensagem</label>
+                  <textarea 
+                    name="tracking_template" 
+                    value={dados.tracking_template} 
+                    onChange={handleChange} 
+                    className="w-full p-2 text-sm border rounded-lg h-24 bg-white" 
+                    placeholder="Use {origem}, {botao} e {utm_campaign}"
+                  />
+                  <p className="text-[10px] text-emerald-600/70 leading-tight">
+                    Variáveis disponíveis:<br/>
+                    <b>{"{origem}"}</b>: De onde veio (ex: Instagram)<br/>
+                    <b>{"{botao}"}</b>: Qual botão clicou<br/>
+                    <b>{"{utm_campaign}"}</b>: Nome da campanha UTM
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-3 bg-neutral-50 rounded-xl space-y-3 border border-neutral-200">
+                <div className="flex items-center gap-2 text-neutral-600">
+                  <LucideIcons.Zap size={16} />
+                  <p className="text-xs font-bold">Integrações Avançadas</p>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-bold text-neutral-500 uppercase">Log Externo (Webhook)</label>
+                  <select 
+                    name="tracking_enable_external" 
+                    value={dados.tracking_enable_external} 
+                    onChange={(e) => setDados(prev => ({ ...prev, tracking_enable_external: e.target.value }))}
+                    className="w-full p-2 text-sm border rounded-lg bg-white"
+                  >
+                    <option value="false">Desativado</option>
+                    <option value="true">Ativado (Webhook/Sheets)</option>
+                  </select>
+                </div>
+                {dados.tracking_enable_external === "true" && (
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold text-neutral-500 uppercase">URL do Endpoint</label>
+                    <input 
+                      name="tracking_endpoint" 
+                      value={dados.tracking_endpoint} 
+                      onChange={handleChange} 
+                      className="w-full p-2 text-sm border rounded-lg bg-white" 
+                      placeholder="https://seu-webhook.com/..."
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>
